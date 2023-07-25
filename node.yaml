@@ -1,0 +1,11 @@
+name: lib-parse-js
+bundleName: FLOWNET_LIB_PARSE_JS
+dependencies:
+  - package: "@babel/parser"
+    version: "^7"
+inputs:
+  - name: file
+    type: string
+    required: true
+    describe: The path to the file to parse
+    alias: file
