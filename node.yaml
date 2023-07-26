@@ -2,7 +2,9 @@ name: lib-parse-imports-js
 bundleName: FLOWNET_LIB_PARSE_IMPORTS_JS
 dependencies:
   - package: "@babel/parser"
-    version: "^7"
+    version: "^7.22"
+  - package: "@babel/traverse"
+    version: "^7.22"
 inputs:
   - name: file
     type: string
