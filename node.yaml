@@ -1,5 +1,5 @@
-name: lib-parse-js
-bundleName: FLOWNET_LIB_PARSE_JS
+name: lib-parse-imports-js
+bundleName: FLOWNET_LIB_PARSE_IMPORTS_JS
 dependencies:
   - package: "@babel/parser"
     version: "^7"
@@ -8,4 +8,10 @@ inputs:
     type: string
     required: true
     describe: The path to the file to parse
-    alias: file
+    alias: f
+  - name: recursive
+    type: boolean
+    required: false
+    describe: Whether to recursively parse imports
+    alias: r
+  
