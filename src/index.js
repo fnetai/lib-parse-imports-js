@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import parser from '@babel/parser';
 import traverse from '@babel/traverse';
+import c from "./c.js";
 
 export default ({
     file,
@@ -28,12 +29,22 @@ export default ({
         return NODE_BUILTINS.has(importPath) || importPath.startsWith('node:');
     }
 
-    function addOrUpdateModule(moduleType, modulePath, importedByPath) {
+    function markAsUsed(name, filePath) {
+        modules.forEach(mod => {
+            mod.importedBy.forEach(imp => {
+                if (imp.path === filePath && imp.specifiers.includes(name)) {
+                    imp.used = true;
+                }
+            });
+        });
+    }
+    function addOrUpdateModule(moduleType, modulePath, importedByPath, specifiers) {
         const existingModule = modules.find(m => m.path === modulePath);
         if (existingModule) {
             existingModule.importedBy.push({
                 path: importedByPath,
-                used: false // TODO
+                used: false,
+                specifiers: specifiers
             });
         } else {
             modules.push({
@@ -41,7 +52,8 @@ export default ({
                 path: modulePath,
                 importedBy: [{
                     path: importedByPath,
-                    used: false // TODO
+                    used: false,
+                    specifiers: specifiers
                 }]
             });
         }
@@ -64,6 +76,8 @@ export default ({
                 const node = npath.node;
                 const importPath = node.source.value;
 
+                const specifiers = node.specifiers.map(specifier => specifier.local.name);
+
                 node.specifiers.forEach(specifier => {
                     if (specifier.type === 'ImportDefaultSpecifier' || specifier.type === 'ImportSpecifier') {
                         allImportedItems[specifier.local.name] = filePath;
@@ -72,19 +86,20 @@ export default ({
 
                 if (isLocalModule(importPath)) {
                     const absoluteImportPath = path.resolve(path.dirname(filePath), importPath);
-                    addOrUpdateModule('local', absoluteImportPath, filePath);
+                    addOrUpdateModule('local', absoluteImportPath, filePath, specifiers);
                     if (recursive) {
                         extractImports(absoluteImportPath);
                     }
                 } else {
                     const moduleType = isNodeBuiltin(importPath) ? "node" : "npm";
-                    addOrUpdateModule(moduleType, importPath, filePath);
+                    addOrUpdateModule(moduleType, importPath, filePath, specifiers);
                 }
 
             },
             CallExpression(npath) {
                 const { callee } = npath.node;
                 if (callee.name) {
+                    markAsUsed(callee.name, filePath);
                     // markAsUsed ?
                     // console.log(callee.name);
                 }
@@ -94,11 +109,14 @@ export default ({
                 if (["VariableDeclarator", "ImportSpecifier", "ImportDefaultSpecifier", "ImportNamespaceSpecifier"].includes(parentType)) {
                     return;
                 }
+                markAsUsed(npath.node.name, filePath);
                 // markAsUsed ?
                 // console.log(npath.node.name);
             }
         });
     }
+
+
 
     extractImports(file);
 
@@ -110,7 +128,8 @@ export default ({
             path: mod.type === "local" ? path.relative(baseDir, mod.path) : mod.path,
             importedBy: mod.importedBy.map(u => {
                 return {
-                    path: path.relative(baseDir, u.path)
+                    path: path.relative(baseDir, u.path),
+                    used: u.used,
                 }
             })
         })),
