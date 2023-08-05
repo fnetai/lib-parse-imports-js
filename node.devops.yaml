@@ -1,7 +1,16 @@
 targets:
   - name: npm
-    enabled: false
+    enabled: true
     deploy:
       params:
         name: "@flownet/lib-parse-imports-js"
-        version: 0.1.1
+        version: 0.1.4
+  - name: gitlab
+    enabled: true
+    deploy:
+      params:
+        name: lib-parse-imports-js
+        branch: staging
+    build:
+      id: 3b74abba-d6ae-4875-b2f6-09cf68ee7797
+      ts: 1691278955696
