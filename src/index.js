@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import parser from '@babel/parser';
 import traverse from '@babel/traverse';
+// import c from "./c.js";
 
 export default ({
     file,
@@ -110,21 +111,69 @@ export default ({
             }
         });
     }
-    
+
     extractImports(file);
 
     const baseDir = path.dirname(file);
+    const entryPoint = path.relative(baseDir, file);
+
+    const modulesInfo = modules.map(mod => ({
+        type: mod.type,
+        path: mod.type === "local" ? path.relative(baseDir, mod.path) : mod.path,
+        importedBy: mod.importedBy.map(u => {
+            return {
+                path: path.relative(baseDir, u.path),
+                used: u.used,
+            }
+        })
+    }));
+
+    const orphanedModules = modulesInfo.filter(mod => {
+        return mod.importedBy.every(importedBy => !importedBy.used);
+    });
+
+    function dfs(node, visited, graph, result, entry) {
+        visited.add(node);
+
+        if (graph[node]) {
+            for (let neighbor of graph[node]) {
+                if (!visited.has(neighbor)) {
+                    dfs(neighbor, visited, graph, result, entry);
+                }
+            }
+        }
+
+        // Exclude the entry point from the unused modules list
+        if (node !== entry && !result.includes(node)) {
+            result.push(node);
+        }
+    }
+
+    // Compute dependency graph
+    const dependencyGraph = {};
+    modulesInfo.forEach(mod => {
+        if (mod.type === "local") {
+            dependencyGraph[mod.path] = mod.importedBy.map(i => i.path);
+        }
+    });
+
+    // Initialize visited set and result list
+    const visited = new Set();
+    const overallUnused = [];
+
+    // For each orphaned module, add to overallUnused list if it's an npm or node module, 
+    // otherwise traverse the dependency tree using DFS
+    orphanedModules.forEach(mod => {
+        if (mod.type === 'npm' || mod.type === 'node') {
+            overallUnused.push(mod.path);
+        } else {
+            dfs(mod.path, visited, dependencyGraph, overallUnused, entryPoint);
+        }
+    });
 
     return {
-        modules: modules.map(mod => ({
-            type: mod.type,
-            path: mod.type === "local" ? path.relative(baseDir, mod.path) : mod.path,
-            importedBy: mod.importedBy.map(u => {
-                return {
-                    path: path.relative(baseDir, u.path),
-                    used: u.used,
-                }
-            })
-        })),
+        modules: modulesInfo,
+        orphans: orphanedModules,
+        overallUnused: overallUnused.map(modPath => modulesInfo.find(mod => mod.path === modPath))
     };
 }
