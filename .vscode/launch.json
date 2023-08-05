@@ -13,7 +13,7 @@
             ],
             "program": "target/bin/index.js",
             "args": [
-                "--file=src/index.js",
+                "--file=src/c.js",
                 "--recursive"
             ]
         }

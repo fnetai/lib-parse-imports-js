@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import parser from '@babel/parser';
 import traverse from '@babel/traverse';
-import c from "./c.js";
 
 export default ({ file, recursive = false }) => {
     const NODE_BUILTINS = new Set([
@@ -103,15 +102,6 @@ export default ({ file, recursive = false }) => {
                 }
                 markAsUsed(npath.node.name, filePath);
             },
-            MemberExpression(npath) {
-                const identifierName = npath.node.property.name;
-                markAsUsed(identifierName, filePath);
-            },
-            ExportDefaultDeclaration(npath) {
-                if (npath.node.declaration.name) {
-                    markAsUsed(npath.node.declaration.name, filePath);
-                }
-            },
         });
     }
 
@@ -148,7 +138,12 @@ export default ({ file, recursive = false }) => {
 
         // Exclude the entry point from the unnecessary modules list
         if (node !== entry && !result.includes(node)) {
-            result.push(node);
+            const isUsedByEntryPoint = modulesInfo.some(mod =>
+                mod.path === node && mod.importedBy.some(imp => imp.path === entry && imp.used)
+            );
+            if (!isUsedByEntryPoint) {
+                result.push(node);
+            }
         }
     }
 
