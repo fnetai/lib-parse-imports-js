@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import parser from '@babel/parser';
 import traverse from '@babel/traverse';
-// import c from "./c.js";
 
 export default ({
     file,
@@ -159,7 +158,7 @@ export default ({
 
     // Initialize visited set and result list
     const visited = new Set();
-    const overallUnused = [];
+    let overallUnused = [];
 
     // For each orphaned module, add to overallUnused list if it's an npm or node module, 
     // otherwise traverse the dependency tree using DFS
@@ -171,9 +170,14 @@ export default ({
         }
     });
 
+    overallUnused = overallUnused.map(modPath => modulesInfo.find(mod => mod.path === modPath));
+
+    const requiredModules = modulesInfo.filter(mod => !overallUnused.includes(mod));
+
     return {
-        modules: modulesInfo,
-        orphans: orphanedModules,
-        overallUnused: overallUnused.map(modPath => modulesInfo.find(mod => mod.path === modPath))
+        all: modulesInfo,
+        unreferenced: orphanedModules,
+        unnecessary: overallUnused,
+        required: requiredModules,
     };
 }
