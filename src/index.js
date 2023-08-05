@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import parser from '@babel/parser';
 import traverse from '@babel/traverse';
-import c from "./c.js";
 
 export default ({
     file,
@@ -18,7 +17,6 @@ export default ({
     ]);
 
     const modules = [];
-    const unusedImports = [];
     const parsedFiles = new Set();
     const allImportedItems = {};
 
@@ -33,17 +31,23 @@ export default ({
     function addOrUpdateModule(moduleType, modulePath, importedByPath) {
         const existingModule = modules.find(m => m.path === modulePath);
         if (existingModule) {
-            existingModule.importedBy.push(importedByPath);
+            existingModule.importedBy.push({
+                path: importedByPath,
+                used: false // TODO
+            });
         } else {
             modules.push({
                 type: moduleType,
                 path: modulePath,
-                importedBy: [importedByPath]
+                importedBy: [{
+                    path: importedByPath,
+                    used: false // TODO
+                }]
             });
         }
     }
 
-    function extractImportsAndUnused(filePath) {
+    function extractImports(filePath) {
         if (parsedFiles.has(filePath)) {
             return;
         }
@@ -55,8 +59,9 @@ export default ({
             plugins: ["jsx", "typescript", "dynamicImport"]
         });
 
-        ast.program.body.forEach(node => {
-            if (node.type === 'ImportDeclaration') {
+        traverse.default(ast, {
+            ImportDeclaration(npath) {
+                const node = npath.node;
                 const importPath = node.source.value;
 
                 node.specifiers.forEach(specifier => {
@@ -69,43 +74,45 @@ export default ({
                     const absoluteImportPath = path.resolve(path.dirname(filePath), importPath);
                     addOrUpdateModule('local', absoluteImportPath, filePath);
                     if (recursive) {
-                        extractImportsAndUnused(absoluteImportPath);
+                        extractImports(absoluteImportPath);
                     }
                 } else {
                     const moduleType = isNodeBuiltin(importPath) ? "node" : "npm";
                     addOrUpdateModule(moduleType, importPath, filePath);
                 }
-            }
-        });
 
-        traverse.default(ast, {
-            Identifier(path) {
-                if (path.parent.type !== 'ImportSpecifier' && path.parent.type !== 'ImportDefaultSpecifier') {
-                    if (allImportedItems.hasOwnProperty(path.node.name)) {
-                        delete allImportedItems[path.node.name];
-                    }
+            },
+            CallExpression(npath) {
+                const { callee } = npath.node;
+                if (callee.name) {
+                    // markAsUsed ?
+                    // console.log(callee.name);
                 }
+            },
+            Identifier(npath) {
+                const parentType = npath.parent.type;
+                if (["VariableDeclarator", "ImportSpecifier", "ImportDefaultSpecifier", "ImportNamespaceSpecifier"].includes(parentType)) {
+                    return;
+                }
+                // markAsUsed ?
+                // console.log(npath.node.name);
             }
         });
     }
 
-    extractImportsAndUnused(file);
+    extractImports(file);
 
     const baseDir = path.dirname(file);
-
-    Object.entries(allImportedItems).forEach(([key, value]) => {
-        unusedImports.push({
-            file: value,
-            unusedImport: key
-        });
-    });
 
     return {
         modules: modules.map(mod => ({
             type: mod.type,
             path: mod.type === "local" ? path.relative(baseDir, mod.path) : mod.path,
-            importedBy: mod.importedBy.map(u => path.relative(baseDir, u))
+            importedBy: mod.importedBy.map(u => {
+                return {
+                    path: path.relative(baseDir, u.path)
+                }
+            })
         })),
-        unusedImports: unusedImports
     };
 }
