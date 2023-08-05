@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import parser from '@babel/parser';
 import traverse from '@babel/traverse';
-import c from "./c.js";
 
 export default ({
     file,
@@ -100,8 +99,6 @@ export default ({
                 const { callee } = npath.node;
                 if (callee.name) {
                     markAsUsed(callee.name, filePath);
-                    // markAsUsed ?
-                    // console.log(callee.name);
                 }
             },
             Identifier(npath) {
@@ -110,14 +107,10 @@ export default ({
                     return;
                 }
                 markAsUsed(npath.node.name, filePath);
-                // markAsUsed ?
-                // console.log(npath.node.name);
             }
         });
     }
-
-
-
+    
     extractImports(file);
 
     const baseDir = path.dirname(file);

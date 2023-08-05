@@ -14,7 +14,7 @@
             "program": "target/bin/index.js",
             "args": [
                 "--file=src/index.js",
-                "--recursive"
+                "--recursive false"
             ]
         }
     ]
