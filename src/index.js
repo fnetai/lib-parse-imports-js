@@ -4,11 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import parser from '@babel/parser';
 import traverse from '@babel/traverse';
+import c from "./c.js";
 
-export default ({
-    file,
-    recursive = false
-}) => {
+export default ({ file, recursive = false }) => {
     const NODE_BUILTINS = new Set([
         'assert', 'buffer', 'child_process', 'cluster', 'crypto', 'dgram',
         'dns', 'domain', 'events', 'fs', 'http', 'https', 'net', 'os',
@@ -37,25 +35,22 @@ export default ({
             });
         });
     }
-    function addOrUpdateModule(moduleType, modulePath, importedByPath, specifiers) {
-        const existingModule = modules.find(m => m.path === modulePath);
-        if (existingModule) {
-            existingModule.importedBy.push({
-                path: importedByPath,
-                used: false,
-                specifiers: specifiers
-            });
-        } else {
-            modules.push({
+
+    function findOrAddModule(moduleType, modulePath, importedByPath, specifiers) {
+        let module = modules.find(m => m.path === modulePath);
+        if (!module) {
+            module = {
                 type: moduleType,
                 path: modulePath,
-                importedBy: [{
-                    path: importedByPath,
-                    used: false,
-                    specifiers: specifiers
-                }]
-            });
+                importedBy: []
+            };
+            modules.push(module);
         }
+        module.importedBy.push({
+            path: importedByPath,
+            used: false,
+            specifiers: specifiers
+        });
     }
 
     function extractImports(filePath) {
@@ -85,13 +80,13 @@ export default ({
 
                 if (isLocalModule(importPath)) {
                     const absoluteImportPath = path.resolve(path.dirname(filePath), importPath);
-                    addOrUpdateModule('local', absoluteImportPath, filePath, specifiers);
+                    findOrAddModule('local', absoluteImportPath, filePath, specifiers);
                     if (recursive) {
                         extractImports(absoluteImportPath);
                     }
                 } else {
                     const moduleType = isNodeBuiltin(importPath) ? "node" : "npm";
-                    addOrUpdateModule(moduleType, importPath, filePath, specifiers);
+                    findOrAddModule(moduleType, importPath, filePath, specifiers);
                 }
 
             },
@@ -107,7 +102,16 @@ export default ({
                     return;
                 }
                 markAsUsed(npath.node.name, filePath);
-            }
+            },
+            MemberExpression(npath) {
+                const identifierName = npath.node.property.name;
+                markAsUsed(identifierName, filePath);
+            },
+            ExportDefaultDeclaration(npath) {
+                if (npath.node.declaration.name) {
+                    markAsUsed(npath.node.declaration.name, filePath);
+                }
+            },
         });
     }
 
@@ -127,7 +131,7 @@ export default ({
         })
     }));
 
-    const orphanedModules = modulesInfo.filter(mod => {
+    const unreferencedModules = modulesInfo.filter(mod => {
         return mod.importedBy.every(importedBy => !importedBy.used);
     });
 
@@ -142,13 +146,12 @@ export default ({
             }
         }
 
-        // Exclude the entry point from the unused modules list
+        // Exclude the entry point from the unnecessary modules list
         if (node !== entry && !result.includes(node)) {
             result.push(node);
         }
     }
 
-    // Compute dependency graph
     const dependencyGraph = {};
     modulesInfo.forEach(mod => {
         if (mod.type === "local") {
@@ -156,28 +159,25 @@ export default ({
         }
     });
 
-    // Initialize visited set and result list
     const visited = new Set();
-    let overallUnused = [];
+    let unnecessary = [];
 
-    // For each orphaned module, add to overallUnused list if it's an npm or node module, 
-    // otherwise traverse the dependency tree using DFS
-    orphanedModules.forEach(mod => {
+    unreferencedModules.forEach(mod => {
         if (mod.type === 'npm' || mod.type === 'node') {
-            overallUnused.push(mod.path);
+            unnecessary.push(mod.path);
         } else {
-            dfs(mod.path, visited, dependencyGraph, overallUnused, entryPoint);
+            dfs(mod.path, visited, dependencyGraph, unnecessary, entryPoint);
         }
     });
 
-    overallUnused = overallUnused.map(modPath => modulesInfo.find(mod => mod.path === modPath));
+    unnecessary = unnecessary.map(modPath => modulesInfo.find(mod => mod.path === modPath));
 
-    const requiredModules = modulesInfo.filter(mod => !overallUnused.includes(mod));
+    const requiredModules = modulesInfo.filter(mod => !unnecessary.includes(mod));
 
     return {
         all: modulesInfo,
-        unreferenced: orphanedModules,
-        unnecessary: overallUnused,
+        unreferenced: unreferencedModules,
+        unnecessary: unnecessary,
         required: requiredModules,
     };
 }
