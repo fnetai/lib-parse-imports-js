@@ -67,7 +67,12 @@ export default ({ file, recursive = false }) => {
         traverse.default(ast, {
             ImportDeclaration(npath) {
                 const node = npath.node;
-                const importPath = node.source.value;
+                let importPath = node.source.value;
+
+                // Check if importPath starts with 'node:' and remove prefix if necessary
+                if (importPath.startsWith('node:')) {
+                    importPath = importPath.slice(5);
+                }
 
                 const specifiers = node.specifiers.map(specifier => specifier.local.name);
 
