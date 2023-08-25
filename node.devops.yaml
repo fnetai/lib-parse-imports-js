@@ -4,10 +4,10 @@ targets:
     deploy:
       params:
         bin:
-          name: flownet-parse-imports-js
+          name: fnet-parse-imports-js
           enabled: true
         name: "@flownet/lib-parse-imports-js"
-        version: 0.1.8
+        version: 0.1.9
   - name: gitlab
     enabled: true
     deploy:
@@ -15,5 +15,5 @@ targets:
         name: lib-parse-imports-js
         branch: staging
     build:
-      id: 2b044310-f745-4090-b9e9-33cfb5eedb4c
-      ts: 1692911033695
+      id: 8ccedfca-0e71-4731-afbd-7bccfd4d8254
+      ts: 1692968058554
