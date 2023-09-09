@@ -5,7 +5,18 @@ import path from 'node:path';
 import parser from '@babel/parser';
 import traverse from '@babel/traverse';
 
-export default ({ file, recursive = false }) => {
+export default async ({ file, recursive = false }) => {
+
+    if (fs.existsSync(file) === false) {
+        return {
+            error: `File ${file} does not exist`,
+            all: [],
+            unreferenced: [],
+            unnecessary: [],
+            required: [],
+        };
+    }
+
     const NODE_BUILTINS = new Set([
         'assert', 'buffer', 'child_process', 'cluster', 'crypto', 'dgram',
         'dns', 'domain', 'events', 'fs', 'http', 'https', 'net', 'os',
