@@ -4,17 +4,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import parser from '@babel/parser';
 import traverse from '@babel/traverse';
+import parseNpmPath from "@flownet/lib-parse-npm-path";
 
 export default async ({ file, recursive = false }) => {
 
     if (fs.existsSync(file) === false) {
-        return {
-            error: `File ${file} does not exist`,
-            all: [],
-            unreferenced: [],
-            unnecessary: [],
-            required: [],
-        };
+        if (path.extname(file) !== '.js' && fs.existsSync(file + '.js')) {
+            file += '.js';
+        } else {
+            return {
+                error: `File ${file} does not exist`,
+                all: [],
+                unreferenced: [],
+                unnecessary: [],
+                required: [],
+            };
+        }
     }
 
     const NODE_BUILTINS = new Set([
@@ -72,7 +77,7 @@ export default async ({ file, recursive = false }) => {
         const content = fs.readFileSync(filePath, 'utf8');
         const ast = parser.parse(content, {
             sourceType: "module",
-            plugins: ["jsx", "typescript", "dynamicImport"]
+            plugins: ["jsx", "typescript", "dynamicImport", "decorators"]
         });
 
         traverse.default(ast, {
@@ -94,7 +99,17 @@ export default async ({ file, recursive = false }) => {
                 });
 
                 if (isLocalModule(importPath)) {
-                    const absoluteImportPath = path.resolve(path.dirname(filePath), importPath);
+                    let absoluteImportPath = path.resolve(path.dirname(filePath), importPath);
+                    if (!fs.existsSync(absoluteImportPath) && path.extname(absoluteImportPath) !== '.js' && fs.existsSync(absoluteImportPath + '.js')) {
+                        absoluteImportPath += '.js';
+                    }
+
+                    const allowedExtensions = ['.js', '.jsx'];
+
+                    if (!allowedExtensions.includes(path.extname(absoluteImportPath))) {
+                        return;
+                    }
+
                     findOrAddModule('local', absoluteImportPath, filePath, specifiers);
                     if (recursive) {
                         extractImports(absoluteImportPath);
@@ -117,6 +132,12 @@ export default async ({ file, recursive = false }) => {
                     return;
                 }
                 markAsUsed(npath.node.name, filePath);
+            },
+            JSXIdentifier(npath) {
+                const componentName = npath.node.name;
+                if (allImportedItems[componentName]) {
+                    markAsUsed(componentName, allImportedItems[componentName]);
+                }
             },
         });
     }
@@ -167,6 +188,10 @@ export default async ({ file, recursive = false }) => {
     modulesInfo.forEach(mod => {
         if (mod.type === "local") {
             dependencyGraph[mod.path] = mod.importedBy.map(i => i.path);
+        } else if (mod.type === "npm") {
+            const { package: packageName, subpath } = parseNpmPath({ path: mod.path });
+            mod.package = packageName;
+            mod.subpath = subpath;
         }
     });
 
@@ -184,6 +209,7 @@ export default async ({ file, recursive = false }) => {
     unnecessary = unnecessary.map(modPath => modulesInfo.find(mod => mod.path === modPath));
 
     const requiredModules = modulesInfo.filter(mod => !unnecessary.includes(mod));
+
 
     return {
         all: modulesInfo,
