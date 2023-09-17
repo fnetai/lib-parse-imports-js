@@ -9,10 +9,10 @@ import resolveNodePath from "@flownet/lib-node-path-resolve";
 
 export default async ({ file, recursive = false }) => {
 
-    const extensions = ['.js', '.jsx', '.mjs', '.ts', '.tsx'];
+    const extensions = ['js', 'jsx', 'mjs', 'ts', 'tsx'];
 
     // Using the resolveNodePath function here to get the correct file path
-    file = resolveNodePath({ path: file, extensions }) || file;
+    file = resolveNodePath({ path: file, extensions });
 
     if (!file) {
         return {
