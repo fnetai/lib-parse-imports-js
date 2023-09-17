@@ -126,6 +126,55 @@ export default async ({ file, recursive = false }) => {
                     markAsUsed(callee.name, filePath);
                 }
             },
+            ExportNamedDeclaration(npath) {
+                const node = npath.node;
+                let exportPath = node.source && node.source.value;
+
+                if (exportPath) {
+                    if (isLocalModule(exportPath)) {
+                        let absoluteExportPath = path.resolve(path.dirname(filePath), exportPath);
+                        if (!fs.existsSync(absoluteExportPath) && path.extname(absoluteExportPath) !== '.js' && fs.existsSync(absoluteExportPath + '.js')) {
+                            absoluteExportPath += '.js';
+                        }
+
+                        const allowedExtensions = ['.js', '.jsx'];
+
+                        if (!allowedExtensions.includes(path.extname(absoluteExportPath))) {
+                            return;
+                        }
+
+                        findOrAddModule('local', absoluteExportPath, filePath, []);
+                        if (recursive) {
+                            extractImports(absoluteExportPath);
+                        }
+                    }
+                }
+            },
+
+            ExportAllDeclaration(npath) {
+                const node = npath.node;
+                let exportPath = node.source && node.source.value;
+
+                if (exportPath) {
+                    if (isLocalModule(exportPath)) {
+                        let absoluteExportPath = path.resolve(path.dirname(filePath), exportPath);
+                        if (!fs.existsSync(absoluteExportPath) && path.extname(absoluteExportPath) !== '.js' && fs.existsSync(absoluteExportPath + '.js')) {
+                            absoluteExportPath += '.js';
+                        }
+
+                        const allowedExtensions = ['.js', '.jsx'];
+
+                        if (!allowedExtensions.includes(path.extname(absoluteExportPath))) {
+                            return;
+                        }
+
+                        findOrAddModule('local', absoluteExportPath, filePath, []);
+                        if (recursive) {
+                            extractImports(absoluteExportPath);
+                        }
+                    }
+                }
+            },
             Identifier(npath) {
                 const parentType = npath.parent.type;
                 if (["VariableDeclarator", "ImportSpecifier", "ImportDefaultSpecifier", "ImportNamespaceSpecifier"].includes(parentType)) {
