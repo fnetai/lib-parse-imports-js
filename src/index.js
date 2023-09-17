@@ -5,21 +5,23 @@ import path from 'node:path';
 import parser from '@babel/parser';
 import traverse from '@babel/traverse';
 import parseNpmPath from "@flownet/lib-parse-npm-path";
+import resolveNodePath from "@flownet/lib-node-path-resolve";
 
 export default async ({ file, recursive = false }) => {
 
-    if (fs.existsSync(file) === false) {
-        if (path.extname(file) !== '.js' && fs.existsSync(file + '.js')) {
-            file += '.js';
-        } else {
-            return {
-                error: `File ${file} does not exist`,
-                all: [],
-                unreferenced: [],
-                unnecessary: [],
-                required: [],
-            };
-        }
+    const extensions = ['.js', '.jsx', '.mjs', '.ts', '.tsx'];
+
+    // Using the resolveNodePath function here to get the correct file path
+    file = resolveNodePath({ path: file, extensions }) || file;
+
+    if (!file) {
+        return {
+            error: `File ${file} does not exist`,
+            all: [],
+            unreferenced: [],
+            unnecessary: [],
+            required: [],
+        };
     }
 
     const NODE_BUILTINS = new Set([
@@ -99,16 +101,8 @@ export default async ({ file, recursive = false }) => {
                 });
 
                 if (isLocalModule(importPath)) {
-                    let absoluteImportPath = path.resolve(path.dirname(filePath), importPath);
-                    if (!fs.existsSync(absoluteImportPath) && path.extname(absoluteImportPath) !== '.js' && fs.existsSync(absoluteImportPath + '.js')) {
-                        absoluteImportPath += '.js';
-                    }
-
-                    const allowedExtensions = ['.js', '.jsx'];
-
-                    if (!allowedExtensions.includes(path.extname(absoluteImportPath))) {
-                        return;
-                    }
+                    let absoluteImportPath = resolveNodePath({ path: path.resolve(path.dirname(filePath), importPath), extensions });
+                    if (!absoluteImportPath) return;
 
                     findOrAddModule('local', absoluteImportPath, filePath, specifiers);
                     if (recursive) {
@@ -132,16 +126,8 @@ export default async ({ file, recursive = false }) => {
 
                 if (exportPath) {
                     if (isLocalModule(exportPath)) {
-                        let absoluteExportPath = path.resolve(path.dirname(filePath), exportPath);
-                        if (!fs.existsSync(absoluteExportPath) && path.extname(absoluteExportPath) !== '.js' && fs.existsSync(absoluteExportPath + '.js')) {
-                            absoluteExportPath += '.js';
-                        }
-
-                        const allowedExtensions = ['.js', '.jsx'];
-
-                        if (!allowedExtensions.includes(path.extname(absoluteExportPath))) {
-                            return;
-                        }
+                        let absoluteExportPath = resolveNodePath({ path: path.resolve(path.dirname(filePath), exportPath), extensions });
+                        if (!absoluteExportPath) return;
 
                         findOrAddModule('local', absoluteExportPath, filePath, []);
                         if (recursive) {
@@ -157,16 +143,8 @@ export default async ({ file, recursive = false }) => {
 
                 if (exportPath) {
                     if (isLocalModule(exportPath)) {
-                        let absoluteExportPath = path.resolve(path.dirname(filePath), exportPath);
-                        if (!fs.existsSync(absoluteExportPath) && path.extname(absoluteExportPath) !== '.js' && fs.existsSync(absoluteExportPath + '.js')) {
-                            absoluteExportPath += '.js';
-                        }
-
-                        const allowedExtensions = ['.js', '.jsx'];
-
-                        if (!allowedExtensions.includes(path.extname(absoluteExportPath))) {
-                            return;
-                        }
+                        let absoluteExportPath = resolveNodePath({ path: path.resolve(path.dirname(filePath), exportPath), extensions });
+                        if (!absoluteExportPath) return;
 
                         findOrAddModule('local', absoluteExportPath, filePath, []);
                         if (recursive) {
