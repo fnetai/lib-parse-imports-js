@@ -1,12 +1,15 @@
 name: lib-parse-imports-js
 bundleName: FLOWNET_LIB_PARSE_IMPORTS_JS
 features:
-  iife: false
-dependencies:
-  - package: "@babel/parser"
-    version: "7.22.16"
-  - package: "@babel/traverse"
-    version: "7.22.17"
+  json: true
+  rollup_output:    
+    iife: false
+
+# dependencies:
+#   - package: "@babel/parser"
+#     version: "7.22.16"
+#   - package: "@babel/traverse"
+#     version: "7.22.17"
 inputs:
   - name: file
     type: string
