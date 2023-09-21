@@ -7,10 +7,10 @@ targets:
           name: fnet-parse-imports-js
           enabled: true
         name: "@flownet/lib-parse-imports-js"
-        version: 0.1.33
+        version: 0.1.34
     build:
-      id: e70dd3cd-58d1-4315-b132-4fa687692d84
-      ts: 1694993401876
+      id: f8ca366e-4120-4999-9bf5-ec8a12fed6db
+      ts: 1695316133040
   - name: gitlab
     enabled: true
     deploy:
@@ -18,5 +18,5 @@ targets:
         name: lib-parse-imports-js
         branch: staging
     build:
-      id: e70dd3cd-58d1-4315-b132-4fa687692d84
-      ts: 1694993408189
+      id: f8ca366e-4120-4999-9bf5-ec8a12fed6db
+      ts: 1695316141038
