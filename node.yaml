@@ -1,15 +1,14 @@
 name: lib-parse-imports-js
+npm::name: "@flownet/lib-parse-imports-js"
+npm::bin: "fnet-parse-imports-js"
 bundleName: FLOWNET_LIB_PARSE_IMPORTS_JS
 features:
   json: true
-  rollup_output:    
+  app: false
+
+  rollup_output:
     iife: false
 
-# dependencies:
-#   - package: "@babel/parser"
-#     version: "7.22.16"
-#   - package: "@babel/traverse"
-#     version: "7.22.17"
 inputs:
   - name: file
     type: string
@@ -21,4 +20,3 @@ inputs:
     required: false
     describe: Whether to recursively parse imports
     alias: r
-  
