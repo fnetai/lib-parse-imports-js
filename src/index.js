@@ -59,7 +59,8 @@ export default async ({ file, recursive = false }) => {
             module = {
                 type: moduleType,
                 path: modulePath,
-                importedBy: []
+                importedBy: [],
+                usesJSX: false,
             };
             modules.push(module);
         }
@@ -75,6 +76,16 @@ export default async ({ file, recursive = false }) => {
             return;
         }
         parsedFiles.add(filePath);
+    
+        // Başlangıç dosyasını modül listesine ekleyin
+        if (filePath === file) {
+            modules.push({
+                type: 'local',
+                path: filePath,
+                importedBy: [],
+                usesJSX: false
+            });
+        }
 
         const content = fs.readFileSync(filePath, 'utf8');
         const ast = parser.parse(content, {
@@ -136,7 +147,6 @@ export default async ({ file, recursive = false }) => {
                     }
                 }
             },
-
             ExportAllDeclaration(npath) {
                 const node = npath.node;
                 let exportPath = node.source && node.source.value;
@@ -165,7 +175,13 @@ export default async ({ file, recursive = false }) => {
                 if (allImportedItems[componentName]) {
                     markAsUsed(componentName, allImportedItems[componentName]);
                 }
-            },
+
+                // Mevcut dosyanın JSX kullandığını belirten bayrağı ayarlayın
+                const moduleForCurrentFile = modules.find(m => m.path === filePath);
+                if (moduleForCurrentFile) {
+                    moduleForCurrentFile.usesJSX = true;
+                }
+            }
         });
     }
 
@@ -182,8 +198,10 @@ export default async ({ file, recursive = false }) => {
                 path: path.relative(baseDir, u.path),
                 used: u.used,
             }
-        })
+        }),
+        usesJSX: mod.usesJSX // Bu bilgiyi sonuca dahil edin
     }));
+    
 
     const unreferencedModules = modulesInfo.filter(mod => {
         return mod.importedBy.every(importedBy => !importedBy.used);
@@ -223,6 +241,7 @@ export default async ({ file, recursive = false }) => {
     });
 
     const visited = new Set();
+    
     let unnecessary = [];
 
     unreferencedModules.forEach(mod => {
