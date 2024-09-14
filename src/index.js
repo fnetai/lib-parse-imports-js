@@ -76,7 +76,7 @@ export default async ({ file, recursive = false }) => {
             return;
         }
         parsedFiles.add(filePath);
-    
+
         // Başlangıç dosyasını modül listesine ekleyin
         if (filePath === file) {
             modules.push({
@@ -89,7 +89,7 @@ export default async ({ file, recursive = false }) => {
 
         const content = fs.readFileSync(filePath, 'utf8');
         const ast = parser.parse(content, {
-            sourceType: "module",
+            sourceType: "unambiguous",
             plugins: ["jsx", "typescript", "dynamicImport", "decorators"]
         });
 
@@ -126,9 +126,39 @@ export default async ({ file, recursive = false }) => {
 
             },
             CallExpression(npath) {
-                const { callee } = npath.node;
-                if (callee.name) {
-                    markAsUsed(callee.name, filePath);
+                const node = npath.node;
+                // Handle require() calls
+                if (node.callee.type === 'Identifier' && node.callee.name === 'require') {
+                    const args = node.arguments;
+                    if (args.length === 1 && args[0].type === 'StringLiteral') {
+                        let importPath = args[0].value;
+
+                        // Check if importPath starts with 'node:' and remove prefix if necessary
+                        if (importPath.startsWith('node:')) {
+                            importPath = importPath.slice(5);
+                        }
+
+                        const specifiers = []; // For require(), we may not have specifiers
+
+                        if (isLocalModule(importPath)) {
+                            let absoluteImportPath = resolveNodePath({ path: path.resolve(path.dirname(filePath), importPath), extensions });
+                            if (!absoluteImportPath) return;
+
+                            findOrAddModule('local', absoluteImportPath, filePath, specifiers);
+                            if (recursive) {
+                                extractImports(absoluteImportPath);
+                            }
+                        } else {
+                            const moduleType = isNodeBuiltin(importPath) ? "node" : "npm";
+                            findOrAddModule(moduleType, importPath, filePath, specifiers);
+                        }
+                    }
+                } else {
+                    // Existing code to mark used identifiers
+                    const { callee } = node;
+                    if (callee.name) {
+                        markAsUsed(callee.name, filePath);
+                    }
                 }
             },
             ExportNamedDeclaration(npath) {
@@ -201,7 +231,6 @@ export default async ({ file, recursive = false }) => {
         }),
         usesJSX: mod.usesJSX // Bu bilgiyi sonuca dahil edin
     }));
-    
 
     const unreferencedModules = modulesInfo.filter(mod => {
         return mod.importedBy.every(importedBy => !importedBy.used);
@@ -241,7 +270,7 @@ export default async ({ file, recursive = false }) => {
     });
 
     const visited = new Set();
-    
+
     let unnecessary = [];
 
     unreferencedModules.forEach(mod => {
@@ -255,7 +284,6 @@ export default async ({ file, recursive = false }) => {
     unnecessary = unnecessary.map(modPath => modulesInfo.find(mod => mod.path === modPath));
 
     const requiredModules = modulesInfo.filter(mod => !unnecessary.includes(mod));
-
 
     return {
         all: modulesInfo,
