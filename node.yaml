@@ -2,6 +2,8 @@ name: lib-parse-imports-js
 npm::name: "@flownet/lib-parse-imports-js"
 npm::bin: "fnet-parse-imports-js"
 
+s::repo.url: https://gitlab.com/fnetai/lib-parse-import-js.git
+
 features:
   json: true
   app: false
