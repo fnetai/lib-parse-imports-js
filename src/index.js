@@ -1,5 +1,3 @@
-"use strict";
-
 import fs from 'node:fs';
 import path from 'node:path';
 import parser from '@babel/parser';
@@ -77,7 +75,7 @@ export default async ({ file, recursive = false }) => {
         }
         parsedFiles.add(filePath);
 
-        // Başlangıç dosyasını modül listesine ekleyin
+        // Add the starting file to the module list
         if (filePath === file) {
             modules.push({
                 type: 'local',
@@ -153,6 +151,32 @@ export default async ({ file, recursive = false }) => {
                             findOrAddModule(moduleType, importPath, filePath, specifiers);
                         }
                     }
+                } else if (node.callee.type === 'Import') {
+                    // Handle dynamic imports
+                    const args = node.arguments;
+                    if (args.length === 1 && args[0].type === 'StringLiteral') {
+                        let importPath = args[0].value;
+
+                        // Check if importPath starts with 'node:' and remove prefix if necessary
+                        if (importPath.startsWith('node:')) {
+                            importPath = importPath.slice(5);
+                        }
+
+                        const specifiers = []; // For dynamic imports, we may not have specifiers
+
+                        if (isLocalModule(importPath)) {
+                            let absoluteImportPath = resolveNodePath({ path: path.resolve(path.dirname(filePath), importPath), extensions });
+                            if (!absoluteImportPath) return;
+
+                            findOrAddModule('local', absoluteImportPath, filePath, specifiers);
+                            if (recursive) {
+                                extractImports(absoluteImportPath);
+                            }
+                        } else {
+                            const moduleType = isNodeBuiltin(importPath) ? "node" : "npm";
+                            findOrAddModule(moduleType, importPath, filePath, specifiers);
+                        }
+                    }
                 } else {
                     // Existing code to mark used identifiers
                     const { callee } = node;
@@ -206,7 +230,7 @@ export default async ({ file, recursive = false }) => {
                     markAsUsed(componentName, allImportedItems[componentName]);
                 }
 
-                // Mevcut dosyanın JSX kullandığını belirten bayrağı ayarlayın
+                // Set the flag indicating that the current file uses JSX
                 const moduleForCurrentFile = modules.find(m => m.path === filePath);
                 if (moduleForCurrentFile) {
                     moduleForCurrentFile.usesJSX = true;
@@ -229,7 +253,7 @@ export default async ({ file, recursive = false }) => {
                 used: u.used,
             }
         }),
-        usesJSX: mod.usesJSX // Bu bilgiyi sonuca dahil edin
+        usesJSX: mod.usesJSX // Include this information in the result
     }));
 
     const unreferencedModules = modulesInfo.filter(mod => {
