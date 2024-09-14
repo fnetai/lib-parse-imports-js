@@ -1,3 +1,5 @@
+"use strict";
+
 import fs from 'node:fs';
 import path from 'node:path';
 import parser from '@babel/parser';
@@ -33,14 +35,17 @@ export default async ({ file, recursive = false }) => {
     const parsedFiles = new Set();
     const allImportedItems = {};
 
+    // Function to determine if the path is a local module
     function isLocalModule(importPath) {
         return importPath.startsWith('.');
     }
 
+    // Function to determine if the path is a Node.js built-in module
     function isNodeBuiltin(importPath) {
         return NODE_BUILTINS.has(importPath) || importPath.startsWith('node:');
     }
 
+    // Mark an imported item as used
     function markAsUsed(name, filePath) {
         modules.forEach(mod => {
             mod.importedBy.forEach(imp => {
@@ -51,6 +56,7 @@ export default async ({ file, recursive = false }) => {
         });
     }
 
+    // Find or add a module in the modules array
     function findOrAddModule(moduleType, modulePath, importedByPath, specifiers) {
         let module = modules.find(m => m.path === modulePath);
         if (!module) {
@@ -59,6 +65,7 @@ export default async ({ file, recursive = false }) => {
                 path: modulePath,
                 importedBy: [],
                 usesJSX: false,
+                usedByRequireOrDynamicImport: false, // Added field to track usage by require() or dynamic import
             };
             modules.push(module);
         }
@@ -69,19 +76,21 @@ export default async ({ file, recursive = false }) => {
         });
     }
 
+    // Main function to extract imports from the file
     function extractImports(filePath) {
         if (parsedFiles.has(filePath)) {
             return;
         }
         parsedFiles.add(filePath);
 
-        // Add the starting file to the module list
+        // Add the entry file to the module list
         if (filePath === file) {
             modules.push({
                 type: 'local',
                 path: filePath,
                 importedBy: [],
-                usesJSX: false
+                usesJSX: false,
+                usedByRequireOrDynamicImport: false, // Defaulting to false
             });
         }
 
@@ -125,6 +134,7 @@ export default async ({ file, recursive = false }) => {
             },
             CallExpression(npath) {
                 const node = npath.node;
+
                 // Handle require() calls
                 if (node.callee.type === 'Identifier' && node.callee.name === 'require') {
                     const args = node.arguments;
@@ -143,16 +153,30 @@ export default async ({ file, recursive = false }) => {
                             if (!absoluteImportPath) return;
 
                             findOrAddModule('local', absoluteImportPath, filePath, specifiers);
+                            // Mark the module as used by require()
+                            modules.forEach(mod => {
+                                if (mod.path === absoluteImportPath) {
+                                    mod.usedByRequireOrDynamicImport = true;
+                                }
+                            });
                             if (recursive) {
                                 extractImports(absoluteImportPath);
                             }
                         } else {
                             const moduleType = isNodeBuiltin(importPath) ? "node" : "npm";
                             findOrAddModule(moduleType, importPath, filePath, specifiers);
+                            // Mark the module as used by require()
+                            modules.forEach(mod => {
+                                if (mod.path === importPath) {
+                                    mod.usedByRequireOrDynamicImport = true;
+                                }
+                            });
                         }
                     }
-                } else if (node.callee.type === 'Import') {
-                    // Handle dynamic imports
+                }
+
+                // Handle dynamic import() calls
+                else if (node.callee.type === 'Import') {
                     const args = node.arguments;
                     if (args.length === 1 && args[0].type === 'StringLiteral') {
                         let importPath = args[0].value;
@@ -162,23 +186,35 @@ export default async ({ file, recursive = false }) => {
                             importPath = importPath.slice(5);
                         }
 
-                        const specifiers = []; // For dynamic imports, we may not have specifiers
+                        const specifiers = []; // Dynamic imports have no specifiers
 
                         if (isLocalModule(importPath)) {
                             let absoluteImportPath = resolveNodePath({ path: path.resolve(path.dirname(filePath), importPath), extensions });
                             if (!absoluteImportPath) return;
 
                             findOrAddModule('local', absoluteImportPath, filePath, specifiers);
+                            // Mark the module as used by dynamic import
+                            modules.forEach(mod => {
+                                if (mod.path === absoluteImportPath) {
+                                    mod.usedByRequireOrDynamicImport = true;
+                                }
+                            });
                             if (recursive) {
                                 extractImports(absoluteImportPath);
                             }
                         } else {
                             const moduleType = isNodeBuiltin(importPath) ? "node" : "npm";
                             findOrAddModule(moduleType, importPath, filePath, specifiers);
+                            // Mark the module as used by dynamic import
+                            modules.forEach(mod => {
+                                if (mod.path === importPath) {
+                                    mod.usedByRequireOrDynamicImport = true;
+                                }
+                            });
                         }
                     }
                 } else {
-                    // Existing code to mark used identifiers
+                    // Mark used identifiers
                     const { callee } = node;
                     if (callee.name) {
                         markAsUsed(callee.name, filePath);
@@ -230,7 +266,7 @@ export default async ({ file, recursive = false }) => {
                     markAsUsed(componentName, allImportedItems[componentName]);
                 }
 
-                // Set the flag indicating that the current file uses JSX
+                // Mark the current file as using JSX
                 const moduleForCurrentFile = modules.find(m => m.path === filePath);
                 if (moduleForCurrentFile) {
                     moduleForCurrentFile.usesJSX = true;
@@ -253,7 +289,8 @@ export default async ({ file, recursive = false }) => {
                 used: u.used,
             }
         }),
-        usesJSX: mod.usesJSX // Include this information in the result
+        usesJSX: mod.usesJSX,
+        usedByRequireOrDynamicImport: mod.usedByRequireOrDynamicImport // This field is now included in the output
     }));
 
     const unreferencedModules = modulesInfo.filter(mod => {
