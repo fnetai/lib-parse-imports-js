@@ -95,7 +95,7 @@ export default async ({ file, recursive = false }) => {
         const content = fs.readFileSync(filePath, 'utf8');
         const ast = parser.parse(content, {
             sourceType: "unambiguous",
-            plugins: ["jsx", "typescript", "dynamicImport", "decorators"]
+            plugins: ["jsx", "typescript", "dynamicImport", "decorators","decoratorAutoAccessors"]
         });
 
         traverse.default(ast, {
