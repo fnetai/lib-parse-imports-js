@@ -103,10 +103,11 @@ export default async ({ file, recursive = false }) => {
                 const node = npath.node;
                 let importPath = node.source.value;
 
-                // Check if importPath starts with 'node:' and remove prefix if necessary
-                if (importPath.startsWith('node:')) {
-                    importPath = importPath.slice(5);
-                }
+                
+                // // Check if importPath starts with 'node:' and remove prefix if necessary
+                // if (importPath.startsWith('node:')) {
+                //     importPath = importPath.slice(5);
+                // }
 
                 const specifiers = node.specifiers.map(specifier => specifier.local.name);
 
@@ -139,10 +140,10 @@ export default async ({ file, recursive = false }) => {
                     if (args.length === 1 && args[0].type === 'StringLiteral') {
                         let importPath = args[0].value;
 
-                        // Check if importPath starts with 'node:' and remove prefix if necessary
-                        if (importPath.startsWith('node:')) {
-                            importPath = importPath.slice(5);
-                        }
+                        // // Check if importPath starts with 'node:' and remove prefix if necessary
+                        // if (importPath.startsWith('node:')) {
+                        //     importPath = importPath.slice(5);
+                        // }
 
                         const specifiers = []; // For require(), we may not have specifiers
 
@@ -179,10 +180,10 @@ export default async ({ file, recursive = false }) => {
                     if (args.length === 1 && args[0].type === 'StringLiteral') {
                         let importPath = args[0].value;
 
-                        // Check if importPath starts with 'node:' and remove prefix if necessary
-                        if (importPath.startsWith('node:')) {
-                            importPath = importPath.slice(5);
-                        }
+                        // // Check if importPath starts with 'node:' and remove prefix if necessary
+                        // if (importPath.startsWith('node:')) {
+                        //     importPath = importPath.slice(5);
+                        // }
 
                         const specifiers = []; // Dynamic imports have no specifiers
 
