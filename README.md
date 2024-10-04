@@ -1,20 +1,21 @@
 # @flownet/lib-parse-imports-js
 
-**@flownet/lib-parse-imports-js** is a JavaScript library that is used to parse and analyze JavaScript file dependencies from a given script file. These dependencies could range from local modules to packages provided by node.js or any other third-party packages installed via npm (Node Package Manager). This library is beneficial in understanding the dependency chain of a project, detecting unused or redundant packages thereby optimizing the project's size and load time, and managing the overall architecture.
+## Introduction
 
-## Main Features:
-1. **Parse given JavaScript file:** It parses given JavaScript files and identifies all their dependencies, including local modules, Node.js built-in modules, and third-party npm packages. It recursively traverses through all the dependencies to provide a complete view of attached modules.
+The `@flownet/lib-parse-imports-js` is a tool designed to analyze JavaScript and TypeScript files to determine their module import dependencies. This utility helps users understand which modules are imported, identifies unused imports, and distinguishes between local, npm, and Node.js built-in modules. It is useful for developers who want to manage and optimize their codebase by identifying unnecessary dependencies.
 
-2. **Identification of Unused Dependencies:** It highlights dependencies which are imported but not used in the given JavaScript file, thus making it easier for developers to find and remove unused dependencies and reduce the project's size.
+## How It Works
 
-3. **Indicating Unnecessary Dependencies:** It flags unnecessary dependencies that are disconnected from the main entry point of the codebase. These are dependencies that are not directly or indirectly required by the main part of the code. 
+The tool reads a specified JavaScript or TypeScript file and parses it to extract all import statements. It checks for both static imports and dynamic imports, as well as `require()` calls. The tool then categorizes each import as local, npm, or built-in Node.js module. It can also recursively analyze dependencies, providing a comprehensive view of the module's dependencies.
 
-4. **Dependency Chain:** This library creates a graph-like representation of all dependencies, showing how they interconnect and interact with each other. This is highly useful in understanding the overall architecture of the project.
+## Key Features
 
-5. **JSX and TypeScript Support:** The library supports both JSX and TypeScript, so it can also analyze dependencies in React or TypeScript projects.
+- Parses JavaScript and TypeScript files to list all module imports.
+- Differentiates between local, npm, and built-in Node.js modules.
+- Identifies unused or unreferenced imports in the code.
+- Supports recursive analysis of dependencies.
+- Outputs a detailed list of all, unreferenced, unnecessary, and required modules.
 
-6. **Marking Functional Modules:** For better distinction, it marks whether a module is used by calling either the `require()` method or the dynamic `import()` function.
+## Conclusion
 
-7.  **Relative Path Generation:** Rather than absolute paths, it produces results with relative paths, making it easier to understand and manage.
-
-In general, the library can be very beneficial for developers, helping them clean their codebase by providing a clear view of what dependencies are being used, which are unnecessary, and how they are connected. This also assists in optimizing the project and potentially reducing application bugs.
+The `@flownet/lib-parse-imports-js` tool provides developers with valuable insights into their project's module dependencies. By identifying and categorizing imports, it helps improve code maintenance by addressing unused dependencies, thus making the codebase cleaner and potentially improving performance.

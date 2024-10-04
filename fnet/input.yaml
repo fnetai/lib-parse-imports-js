@@ -1,0 +1,12 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+type: object
+properties:
+  file:
+    type: string
+    description: "The file path to be analyzed for module imports."
+  recursive:
+    type: boolean
+    default: false
+    description: "Whether to recursively resolve all module imports in the specified file."
+required:
+  - file
