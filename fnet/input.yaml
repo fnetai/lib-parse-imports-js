@@ -3,10 +3,10 @@ type: object
 properties:
   file:
     type: string
-    description: "The file path to be analyzed for module imports."
+    description: "The path of the entry file to analyze."
   recursive:
     type: boolean
+    description: "Whether or not to analyze imports recursively."
     default: false
-    description: "Whether to recursively resolve all module imports in the specified file."
 required:
   - file

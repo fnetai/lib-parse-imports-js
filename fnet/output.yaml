@@ -1,0 +1,66 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+type: object
+properties:
+  all:
+    type: array
+    description: "List containing information on all modules detected in the file and its dependencies."
+    items:
+      $ref: "#/$defs/moduleInfo"
+  unreferenced:
+    type: array
+    description: "List of modules that are imported but never used in the code."
+    items:
+      $ref: "#/$defs/moduleInfo"
+  unnecessary:
+    type: array
+    description: "List of modules that are neither used nor necessary according to the dependency graph."
+    items:
+      $ref: "#/$defs/moduleInfo"
+  required:
+    type: array
+    description: "List of modules that are used according to the dependency graph."
+    items:
+      $ref: "#/$defs/moduleInfo"
+required:
+  - all
+  - unreferenced
+  - unnecessary
+  - required
+$defs:
+  moduleInfo:
+    type: object
+    properties:
+      type:
+        type: string
+        enum: ["local", "node", "npm"]
+        description: "Type of the module, indicating whether it's a local, node built-in, or npm package."
+      path:
+        type: string
+        description: "File path for the local module or the module name for node and npm types."
+      importedBy:
+        type: array
+        description: "Details of files that import this module."
+        items:
+          type: object
+          properties:
+            path:
+              type: string
+              description: "Relative path of the file that imports this module."
+            used:
+              type: boolean
+              description: "Indicates whether the module is utilized in the importing file."
+          required:
+            - path
+            - used
+      usesJSX:
+        type: boolean
+        description: "Flag to indicate if the module file uses JSX syntax."
+      usedByRequireOrDynamicImport:
+        type: boolean
+        description: "Flag to indicate if the module is used by require() or dynamic import()."
+    required:
+      - type
+      - path
+      - importedBy
+      - usesJSX
+      - usedByRequireOrDynamicImport

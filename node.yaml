@@ -1,7 +1,6 @@
 name: lib-parse-imports-js
 
-npm::name: "@flownet/lib-parse-imports-js"
-
+ai::name: "@flownet/lib-parse-imports-js"
 s::repo.url: https://gitlab.com/fnetai/lib-parse-import-js.git
 
 features:
@@ -11,14 +10,4 @@ features:
   rollup_output:
     iife: false
 
-inputs:
-  - name: file
-    type: string
-    required: true
-    describe: The path to the file to parse
-    alias: f
-  - name: recursive
-    type: boolean
-    required: false
-    describe: Whether to recursively parse imports
-    alias: r
+input: g::file://./fnet/input.yaml
