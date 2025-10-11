@@ -8,5 +8,9 @@ properties:
     type: boolean
     description: "Whether or not to analyze imports recursively."
     default: false
+  verbose:
+    type: boolean
+    description: "Whether to enable verbose logging for debugging purposes."
+    default: false
 required:
   - file

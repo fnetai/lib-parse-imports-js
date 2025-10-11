@@ -3,11 +3,10 @@ name: lib-parse-imports-js
 ai::name: "@flownet/lib-parse-imports-js"
 s::repo.url: https://gitlab.com/fnetai/lib-parse-import-js.git
 
+input: g::file://./fnet/input.yaml
+
 features:
   json: true
   app: false
-
-  rollup_output:
-    iife: false
-
-input: g::file://./fnet/input.yaml
+  runtime:
+    type: bun
