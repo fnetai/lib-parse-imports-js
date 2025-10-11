@@ -8,5 +8,5 @@ input: g::file://./fnet/input.yaml
 features:
   json: true
   app: false
-  runtime:
-    type: bun
+  # runtime:
+  #   type: bun
