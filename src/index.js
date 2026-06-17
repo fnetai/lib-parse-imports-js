@@ -1,12 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { builtinModules } from 'node:module';
 import parser from '@babel/parser';
 import _traverse from '@babel/traverse';
 const traverse = _traverse.default || _traverse;
 import parseNpmPath from "@flownet/lib-parse-npm-path";
 import resolveNodePath from "@flownet/lib-node-path-resolve";
+import { renderMermaid, renderTree, renderDot } from "./render.js";
 
-export default async ({ file, recursive = false, verbose = false }) => {
+export { renderMermaid, renderTree, renderDot } from "./render.js";
+
+export default async ({ file, recursive = false, verbose = false, format = "json", output = null }) => {
 
     // Verbose logging function
     const log = (message, ...args) => {
@@ -36,16 +40,22 @@ export default async ({ file, recursive = false, verbose = false }) => {
 
     log(`Resolved entry file: ${originalFile} -> ${file}`);
 
+    // Derive the built-in list from Node itself so it stays current across
+    // Node versions and covers sub-paths (e.g. fs/promises, stream/web) and
+    // newer modules (worker_threads, perf_hooks, diagnostics_channel, ...).
     const NODE_BUILTINS = new Set([
-        'assert', 'buffer', 'child_process', 'cluster', 'crypto', 'dgram',
-        'dns', 'domain', 'events', 'fs', 'http', 'https', 'net', 'os',
-        'path', 'punycode', 'querystring', 'readline', 'repl', 'stream',
-        'string_decoder', 'tls', 'tty', 'url', 'util', 'v8', 'vm', 'zlib'
+        ...builtinModules,
+        ...builtinModules.map(m => `node:${m}`),
     ]);
 
     const modules = [];
     const parsedFiles = new Set();
     const allImportedItems = {};
+
+    // Indexes to keep usage marking O(1) instead of scanning every module on
+    // every identifier (was O(identifiers x modules x importedBy)).
+    const modulesByPath = new Map();                  // path -> module
+    const importedByIndex = new Map();                // importingFile -> (name -> [importedBy records])
 
     // Function to determine if the path is a local module
     function isLocalModule(importPath) {
@@ -59,18 +69,22 @@ export default async ({ file, recursive = false, verbose = false }) => {
 
     // Mark an imported item as used
     function markAsUsed(name, filePath) {
-        modules.forEach(mod => {
-            mod.importedBy.forEach(imp => {
-                if (imp.path === filePath && imp.specifiers.includes(name)) {
-                    imp.used = true;
-                }
-            });
-        });
+        const byName = importedByIndex.get(filePath);
+        if (!byName) return;
+        const records = byName.get(name);
+        if (!records) return;
+        for (const imp of records) imp.used = true;
+    }
+
+    // Mark a module (by path) as pulled in through require()/dynamic import()
+    function markUsedByRequireOrDynamicImport(modulePath) {
+        const module = modulesByPath.get(modulePath);
+        if (module) module.usedByRequireOrDynamicImport = true;
     }
 
     // Find or add a module in the modules array
     function findOrAddModule(moduleType, modulePath, importedByPath, specifiers) {
-        let module = modules.find(m => m.path === modulePath);
+        let module = modulesByPath.get(modulePath);
         if (!module) {
             module = {
                 type: moduleType,
@@ -80,12 +94,26 @@ export default async ({ file, recursive = false, verbose = false }) => {
                 usedByRequireOrDynamicImport: false, // Added field to track usage by require() or dynamic import
             };
             modules.push(module);
+            modulesByPath.set(modulePath, module);
         }
-        module.importedBy.push({
+        const record = {
             path: importedByPath,
             used: false,
             specifiers: specifiers
-        });
+        };
+        module.importedBy.push(record);
+
+        // Register every specifier so markAsUsed can find this record in O(1).
+        let byName = importedByIndex.get(importedByPath);
+        if (!byName) {
+            byName = new Map();
+            importedByIndex.set(importedByPath, byName);
+        }
+        for (const name of specifiers) {
+            let records = byName.get(name);
+            if (!records) byName.set(name, records = []);
+            records.push(record);
+        }
     }
 
     // Main function to extract imports from the file
@@ -101,13 +129,15 @@ export default async ({ file, recursive = false, verbose = false }) => {
         // Add the entry file to the module list
         if (filePath === file) {
             log(`Adding entry file to modules: ${filePath}`);
-            modules.push({
+            const entryModule = {
                 type: 'local',
                 path: filePath,
                 importedBy: [],
                 usesJSX: false,
                 usedByRequireOrDynamicImport: false, // Defaulting to false
-            });
+            };
+            modules.push(entryModule);
+            modulesByPath.set(filePath, entryModule);
         }
 
         let content, ast;
@@ -122,7 +152,11 @@ export default async ({ file, recursive = false, verbose = false }) => {
         try {
             ast = parser.parse(content, {
                 sourceType: "unambiguous",
-                plugins: ["jsx", "typescript", "dynamicImport", "decorators","decoratorAutoAccessors"]
+                plugins: [
+                    "jsx", "typescript", "dynamicImport",
+                    "decorators", "decoratorAutoAccessors",
+                    "importAttributes", "explicitResourceManagement", "exportDefaultFrom"
+                ]
             });
             log(`Successfully parsed AST for: ${filePath}`);
         } catch (error) {
@@ -130,46 +164,45 @@ export default async ({ file, recursive = false, verbose = false }) => {
             return;
         }
 
+        // Shared handling for a single module reference (static import,
+        // require() or dynamic import()) discovered inside `filePath`.
+        function handleReference(importPath, specifiers, { source }) {
+            if (isLocalModule(importPath)) {
+                const absoluteImportPath = resolveNodePath({ path: path.resolve(path.dirname(filePath), importPath), extensions });
+                if (!absoluteImportPath) {
+                    log(`Could not resolve local module from ${source}: ${importPath} from ${filePath}`);
+                    return;
+                }
+                log(`Resolved local module from ${source}: ${importPath} -> ${absoluteImportPath}`);
+
+                findOrAddModule('local', absoluteImportPath, filePath, specifiers);
+                if (source !== 'import') markUsedByRequireOrDynamicImport(absoluteImportPath);
+                if (recursive) {
+                    log(`Recursively analyzing from ${source}: ${absoluteImportPath}`);
+                    extractImports(absoluteImportPath);
+                }
+            } else {
+                const moduleType = isNodeBuiltin(importPath) ? "node" : "npm";
+                log(`Found ${moduleType} module from ${source}: ${importPath}`);
+                findOrAddModule(moduleType, importPath, filePath, specifiers);
+                if (source !== 'import') markUsedByRequireOrDynamicImport(importPath);
+            }
+        }
+
         traverse(ast, {
             ImportDeclaration(npath) {
                 const node = npath.node;
-                let importPath = node.source.value;
+                const importPath = node.source.value;
                 log(`Found import: "${importPath}" in ${filePath}`);
-
-
-                // // Check if importPath starts with 'node:' and remove prefix if necessary
-                // if (importPath.startsWith('node:')) {
-                //     importPath = importPath.slice(5);
-                // }
 
                 const specifiers = node.specifiers.map(specifier => specifier.local.name);
                 log(`Import specifiers: [${specifiers.join(', ')}]`);
 
                 node.specifiers.forEach(specifier => {
-                    if (specifier.type === 'ImportDefaultSpecifier' || specifier.type === 'ImportSpecifier') {
-                        allImportedItems[specifier.local.name] = filePath;
-                    }
+                    allImportedItems[specifier.local.name] = filePath;
                 });
 
-                if (isLocalModule(importPath)) {
-                    let absoluteImportPath = resolveNodePath({ path: path.resolve(path.dirname(filePath), importPath), extensions });
-                    if (!absoluteImportPath) {
-                        log(`Could not resolve local module: ${importPath} from ${filePath}`);
-                        return;
-                    }
-                    log(`Resolved local module: ${importPath} -> ${absoluteImportPath}`);
-
-                    findOrAddModule('local', absoluteImportPath, filePath, specifiers);
-                    if (recursive) {
-                        log(`Recursively analyzing: ${absoluteImportPath}`);
-                        extractImports(absoluteImportPath);
-                    }
-                } else {
-                    const moduleType = isNodeBuiltin(importPath) ? "node" : "npm";
-                    log(`Found ${moduleType} module: ${importPath}`);
-                    findOrAddModule(moduleType, importPath, filePath, specifiers);
-                }
-
+                handleReference(importPath, specifiers, { source: 'import' });
             },
             CallExpression(npath) {
                 const node = npath.node;
@@ -178,46 +211,8 @@ export default async ({ file, recursive = false, verbose = false }) => {
                 if (node.callee.type === 'Identifier' && node.callee.name === 'require') {
                     const args = node.arguments;
                     if (args.length === 1 && args[0].type === 'StringLiteral') {
-                        let importPath = args[0].value;
-                        log(`Found require(): "${importPath}" in ${filePath}`);
-
-                        // // Check if importPath starts with 'node:' and remove prefix if necessary
-                        // if (importPath.startsWith('node:')) {
-                        //     importPath = importPath.slice(5);
-                        // }
-
-                        const specifiers = []; // For require(), we may not have specifiers
-
-                        if (isLocalModule(importPath)) {
-                            let absoluteImportPath = resolveNodePath({ path: path.resolve(path.dirname(filePath), importPath), extensions });
-                            if (!absoluteImportPath) {
-                                log(`Could not resolve local module from require(): ${importPath} from ${filePath}`);
-                                return;
-                            }
-                            log(`Resolved local module from require(): ${importPath} -> ${absoluteImportPath}`);
-
-                            findOrAddModule('local', absoluteImportPath, filePath, specifiers);
-                            // Mark the module as used by require()
-                            modules.forEach(mod => {
-                                if (mod.path === absoluteImportPath) {
-                                    mod.usedByRequireOrDynamicImport = true;
-                                }
-                            });
-                            if (recursive) {
-                                log(`Recursively analyzing from require(): ${absoluteImportPath}`);
-                                extractImports(absoluteImportPath);
-                            }
-                        } else {
-                            const moduleType = isNodeBuiltin(importPath) ? "node" : "npm";
-                            log(`Found ${moduleType} module from require(): ${importPath}`);
-                            findOrAddModule(moduleType, importPath, filePath, specifiers);
-                            // Mark the module as used by require()
-                            modules.forEach(mod => {
-                                if (mod.path === importPath) {
-                                    mod.usedByRequireOrDynamicImport = true;
-                                }
-                            });
-                        }
+                        log(`Found require(): "${args[0].value}" in ${filePath}`);
+                        handleReference(args[0].value, [], { source: 'require()' });
                     }
                 }
 
@@ -225,46 +220,8 @@ export default async ({ file, recursive = false, verbose = false }) => {
                 else if (node.callee.type === 'Import') {
                     const args = node.arguments;
                     if (args.length === 1 && args[0].type === 'StringLiteral') {
-                        let importPath = args[0].value;
-                        log(`Found dynamic import(): "${importPath}" in ${filePath}`);
-
-                        // // Check if importPath starts with 'node:' and remove prefix if necessary
-                        // if (importPath.startsWith('node:')) {
-                        //     importPath = importPath.slice(5);
-                        // }
-
-                        const specifiers = []; // Dynamic imports have no specifiers
-
-                        if (isLocalModule(importPath)) {
-                            let absoluteImportPath = resolveNodePath({ path: path.resolve(path.dirname(filePath), importPath), extensions });
-                            if (!absoluteImportPath) {
-                                log(`Could not resolve local module from dynamic import(): ${importPath} from ${filePath}`);
-                                return;
-                            }
-                            log(`Resolved local module from dynamic import(): ${importPath} -> ${absoluteImportPath}`);
-
-                            findOrAddModule('local', absoluteImportPath, filePath, specifiers);
-                            // Mark the module as used by dynamic import
-                            modules.forEach(mod => {
-                                if (mod.path === absoluteImportPath) {
-                                    mod.usedByRequireOrDynamicImport = true;
-                                }
-                            });
-                            if (recursive) {
-                                log(`Recursively analyzing from dynamic import(): ${absoluteImportPath}`);
-                                extractImports(absoluteImportPath);
-                            }
-                        } else {
-                            const moduleType = isNodeBuiltin(importPath) ? "node" : "npm";
-                            log(`Found ${moduleType} module from dynamic import(): ${importPath}`);
-                            findOrAddModule(moduleType, importPath, filePath, specifiers);
-                            // Mark the module as used by dynamic import
-                            modules.forEach(mod => {
-                                if (mod.path === importPath) {
-                                    mod.usedByRequireOrDynamicImport = true;
-                                }
-                            });
-                        }
+                        log(`Found dynamic import(): "${args[0].value}" in ${filePath}`);
+                        handleReference(args[0].value, [], { source: 'dynamic import()' });
                     }
                 } else {
                     // Mark used identifiers
@@ -320,7 +277,7 @@ export default async ({ file, recursive = false, verbose = false }) => {
                 }
 
                 // Mark the current file as using JSX
-                const moduleForCurrentFile = modules.find(m => m.path === filePath);
+                const moduleForCurrentFile = modulesByPath.get(filePath);
                 if (moduleForCurrentFile) {
                     moduleForCurrentFile.usesJSX = true;
                 }
@@ -347,6 +304,9 @@ export default async ({ file, recursive = false, verbose = false }) => {
     }));
 
     const unreferencedModules = modulesInfo.filter(mod => {
+        // The entry point is never "imported by" anything, so exclude it from
+        // the unreferenced list instead of always flagging it.
+        if (mod.path === entryPoint) return false;
         return mod.importedBy.every(importedBy => !importedBy.used);
     });
 
@@ -407,10 +367,37 @@ export default async ({ file, recursive = false, verbose = false }) => {
     log(`Required modules: ${requiredModules.length}`);
     log(`Files parsed: ${parsedFiles.size}`);
 
-    return {
+    const result = {
         all: modulesInfo,
         unreferenced: unreferencedModules,
         unnecessary: unnecessary,
         required: requiredModules,
     };
+
+    // `json` (default) returns the structured object byte-for-byte unchanged so
+    // existing callers keep working. Other formats are presentation-only
+    // strings; the renderers derive the entry point from `all[0]`.
+    const rendered =
+        format === "mermaid" ? renderMermaid(result) :
+        format === "tree" ? renderTree(result) :
+        format === "dot" ? renderDot(result) :
+        result;
+
+    // When `output` is given, persist to that file and return a short
+    // confirmation instead of dumping the whole payload to stdout. Without it,
+    // behaviour is exactly as before (return the object / string).
+    if (output) {
+        const content = typeof rendered === "string" ? rendered : JSON.stringify(rendered, null, 2);
+        const target = path.resolve(output);
+        try {
+            fs.writeFileSync(target, content, "utf8");
+        } catch (error) {
+            log(`Failed to write output: ${target}`, error.message);
+            return { error: `Failed to write output to ${target}: ${error.message}` };
+        }
+        log(`Wrote ${content.length} bytes (${format}) to ${target}`);
+        return `Wrote ${format} output to ${target}`;
+    }
+
+    return rendered;
 }

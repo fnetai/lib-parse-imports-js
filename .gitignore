@@ -2,3 +2,4 @@
 .workspace
 .fnet
 .vscode
+.claude/settings.json

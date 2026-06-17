@@ -12,5 +12,13 @@ properties:
     type: boolean
     description: "Whether to enable verbose logging for debugging purposes."
     default: false
+  format:
+    type: string
+    enum: ["json", "mermaid", "tree", "dot"]
+    default: "json"
+    description: "Output representation. 'json' (default) returns the structured analysis object. 'mermaid' returns a flowchart diagram string. 'tree' returns an ASCII dependency tree string. 'dot' returns a Graphviz DOT string with directory clustering (scales to large codebases; render with `dot -Tsvg` or `sfdp -Tsvg`)."
+  output:
+    type: string
+    description: "Optional file path to write the result to (relative paths resolve against the current working directory). 'json' is written as pretty-printed JSON; other formats are written as-is. When set, the function writes the file and returns a short confirmation string instead of the payload. Omit to return the result to the caller / stdout as before."
 required:
   - file
