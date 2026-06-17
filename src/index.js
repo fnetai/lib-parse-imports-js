@@ -1,13 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import parser from '@babel/parser';
-// import traverse from '@babel/traverse';
+import _traverse from '@babel/traverse';
+const traverse = _traverse.default || _traverse;
 import parseNpmPath from "@flownet/lib-parse-npm-path";
 import resolveNodePath from "@flownet/lib-node-path-resolve";
-
-import { createRequire } from 'module';
-const require = createRequire(import.meta.url);
-const traverse = require('@babel/traverse').default;
 
 export default async ({ file, recursive = false, verbose = false }) => {
 
