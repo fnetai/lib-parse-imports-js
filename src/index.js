@@ -40,12 +40,17 @@ export default async ({ file, recursive = false, verbose = false, format = "json
 
     log(`Resolved entry file: ${originalFile} -> ${file}`);
 
-    // Derive the built-in list from Node itself so it stays current across
-    // Node versions and covers sub-paths (e.g. fs/promises, stream/web) and
-    // newer modules (worker_threads, perf_hooks, diagnostics_channel, ...).
+    // Derive the Node.js built-in list from node:module, excluding Bun-specific
+    // built-ins (classified as 'bun' below) and npm packages that Bun shims into
+    // builtinModules (`ws`, `undici`), so classification is identical under both
+    // Node.js and Bun.
+    const BUN_NPM_SHIMS = new Set(['ws', 'undici']);
+    const realNodeBuiltins = builtinModules.filter(
+        m => m !== 'bun' && !m.startsWith('bun:') && !BUN_NPM_SHIMS.has(m)
+    );
     const NODE_BUILTINS = new Set([
-        ...builtinModules,
-        ...builtinModules.map(m => `node:${m}`),
+        ...realNodeBuiltins,
+        ...realNodeBuiltins.map(m => (m.startsWith('node:') ? m : `node:${m}`)),
     ]);
 
     const modules = [];
@@ -65,6 +70,11 @@ export default async ({ file, recursive = false, verbose = false, format = "json
     // Function to determine if the path is a Node.js built-in module
     function isNodeBuiltin(importPath) {
         return NODE_BUILTINS.has(importPath) || importPath.startsWith('node:');
+    }
+
+    // Function to determine if the path is a Bun built-in module
+    function isBunBuiltin(importPath) {
+        return importPath === 'bun' || importPath.startsWith('bun:');
     }
 
     // Mark an imported item as used
@@ -182,7 +192,11 @@ export default async ({ file, recursive = false, verbose = false, format = "json
                     extractImports(absoluteImportPath);
                 }
             } else {
-                const moduleType = isNodeBuiltin(importPath) ? "node" : "npm";
+                const moduleType = isNodeBuiltin(importPath)
+                    ? "node"
+                    : isBunBuiltin(importPath)
+                        ? "bun"
+                        : "npm";
                 log(`Found ${moduleType} module from ${source}: ${importPath}`);
                 findOrAddModule(moduleType, importPath, filePath, specifiers);
                 if (source !== 'import') markUsedByRequireOrDynamicImport(importPath);
@@ -348,7 +362,7 @@ export default async ({ file, recursive = false, verbose = false, format = "json
     let unnecessary = [];
 
     unreferencedModules.forEach(mod => {
-        if (mod.type === 'npm' || mod.type === 'node') {
+        if (mod.type !== 'local') {
             unnecessary.push(mod.path);
         } else {
             dfs(mod.path, visited, dependencyGraph, unnecessary, entryPoint);

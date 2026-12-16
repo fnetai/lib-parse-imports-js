@@ -68,8 +68,9 @@ Each module is one of:
 | `type` | When |
 |---|---|
 | `local` | the path starts with `.`; it is resolved to a file |
-| `node` | a node built-in, with or without `node:` (`fs`, `fs/promises`, `node:path`); the list comes from `node:module` |
-| `npm` | anything else; it also gets `package` and `subpath` (`lodash/get` → `lodash`, `get`) |
+| `node` | a real Node.js built-in, with or without `node:` (`fs`, `fs/promises`, `node:path`); derived from `node:module` with Bun-only entries and Bun's npm shims (`ws`, `undici`) excluded so classification is identical under Node and Bun |
+| `bun` | a Bun built-in (`bun`, `bun:sqlite`, `bun:test`, …), never treated as an npm package |
+| `npm` | anything else (including `ws` and `undici`); also gets `package` and `subpath` (`lodash/get` → `lodash`, `get`) |
 
 ## What it returns
 

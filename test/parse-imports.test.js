@@ -97,3 +97,27 @@ test('renders the same analysis as a tree, Mermaid or DOT, and writes it to a fi
   expect(said).toBe(`Wrote json output to ${output}`);
   expect(JSON.parse(readFileSync(output, 'utf8')).all[0].path).toBe('entry.js');
 });
+
+test('classifies ws and undici as npm, bun:sqlite as bun (not npm), and node:fs/fs as node under Bun', async () => {
+  const runtimeFile = join(dir, 'runtime-builtins.js');
+  writeFileSync(runtimeFile, [
+    "import { WebSocketServer } from 'ws';",
+    "import { request } from 'undici';",
+    "import { Database } from 'bun:sqlite';",
+    "import bunMod from 'bun';",
+    "import fs from 'node:fs';",
+    "import path from 'fs';",
+    "export default () => [WebSocketServer, request, Database, bunMod, fs, path];",
+  ].join('\n'));
+
+  const result = await parseImports({ file: runtimeFile });
+  const all = byPath(result.all);
+
+  expect(all['ws']).toMatchObject({ type: 'npm', package: 'ws' });
+  expect(all['undici']).toMatchObject({ type: 'npm', package: 'undici' });
+  expect(all['bun:sqlite'].type).toBe('bun');
+  expect(all['bun:sqlite'].type).not.toBe('npm');
+  expect(all['bun'].type).toBe('bun');
+  expect(all['node:fs'].type).toBe('node');
+  expect(all['fs'].type).toBe('node');
+});
