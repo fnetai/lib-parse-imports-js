@@ -102,6 +102,7 @@ export function renderMermaid(result) {
     lines.push('  classDef local fill:#dcfce7,stroke:#16a34a');
     lines.push('  classDef npm   fill:#ede9fe,stroke:#7c3aed');
     lines.push('  classDef node  fill:#fef9c3,stroke:#ca8a04');
+    lines.push('  classDef bun   fill:#fef3c7,stroke:#d97706');
     lines.push('  classDef dead  fill:#fee2e2,stroke:#dc2626,stroke-dasharray:5 5');
 
     if (redLinks.length) {
@@ -124,6 +125,7 @@ const dotEscape = (s) => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 function clusterOf(p, type) {
     if (type === 'npm') return { key: 'npm', label: 'npm' };
     if (type === 'node') return { key: 'node', label: 'node builtins' };
+    if (type === 'bun') return { key: 'bun', label: 'bun builtins' };
     const d = dirOf(p);
     if (d === '.') return null;
     return { key: `dir:${d}`, label: d };
@@ -169,6 +171,7 @@ export function renderDot(result) {
         else if (m.entry) attrs.push('fillcolor="#dbeafe"', 'color="#2563eb"', 'penwidth=2');
         else if (m.type === 'npm') attrs.push('fillcolor="#ede9fe"', 'color="#7c3aed"');
         else if (m.type === 'node') attrs.push('fillcolor="#fef9c3"', 'color="#ca8a04"');
+        else if (m.type === 'bun') attrs.push('fillcolor="#fef3c7"', 'color="#d97706"');
         else attrs.push('fillcolor="#dcfce7"', 'color="#16a34a"');
         return attrs.join(' ');
     };
@@ -241,7 +244,7 @@ export function renderTree(result) {
     const lines = [];
     const visited = new Set();
 
-    const typeTag = (type) => (type === 'npm' ? '📦 ' : type === 'node' ? '⚙️  ' : '');
+    const typeTag = (type) => (type === 'npm' ? '📦 ' : (type === 'node' || type === 'bun') ? '⚙️  ' : '');
 
     function walk(p, prefix, connector, edgeUsed) {
         const m = meta.get(p) || { type: 'local', usedByRequireOrDynamicImport: false };
