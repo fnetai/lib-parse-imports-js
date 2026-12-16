@@ -1,8 +1,8 @@
-# Developer Guide for "@flownet/lib-parse-imports-js"
+# Developer Guide for "@fnet/parse-imports-js"
 
 ## Overview
 
-The "@flownet/lib-parse-imports-js" library analyzes JavaScript and TypeScript
+The "@fnet/parse-imports-js" library analyzes JavaScript and TypeScript
 files to extract and analyze their import graph. Starting from an entry file it
 discovers every referenced module — via static `import`, `require()`, dynamic
 `import()`, and `export ... from` re-exports — and categorizes each as a
@@ -16,18 +16,18 @@ optionally written straight to a file.
 
 ## Installation
 
-You can install the "@flownet/lib-parse-imports-js" library using either npm or yarn:
+You can install the "@fnet/parse-imports-js" library using either npm or yarn:
 
 Using npm:
 
 ```bash
-npm install @flownet/lib-parse-imports-js
+npm install @fnet/parse-imports-js
 ```
 
 Using yarn:
 
 ```bash
-yarn add @flownet/lib-parse-imports-js
+yarn add @fnet/parse-imports-js
 ```
 
 ## API
@@ -62,7 +62,7 @@ The result object fields:
 ## Usage
 
 ```javascript
-import parseImports from '@flownet/lib-parse-imports-js';
+import parseImports from '@fnet/parse-imports-js';
 
 const analyzeImports = async () => {
   const result = await parseImports({
@@ -205,7 +205,7 @@ The renderers are also exported as named functions, so you can analyze once and
 render the same result object multiple ways without re-parsing:
 
 ```javascript
-import parseImports, { renderMermaid, renderTree, renderDot } from '@flownet/lib-parse-imports-js';
+import parseImports, { renderMermaid, renderTree, renderDot } from '@fnet/parse-imports-js';
 
 const result = await parseImports({ file: './src/main.ts', recursive: true });
 
@@ -237,4 +237,4 @@ This library leverages several open-source tools, notably Babel's `parser` and
 `traverse` modules, which parse and walk the codebase to extract import
 statements efficiently, and Graphviz for the DOT output. The contributors to
 these tools significantly aid the functionality provided by
-"@flownet/lib-parse-imports-js".
+"@fnet/parse-imports-js".

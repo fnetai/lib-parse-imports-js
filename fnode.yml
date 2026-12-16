@@ -1,9 +1,17 @@
 name: lib-parse-imports-js
 
-ai::name: "@flownet/lib-parse-imports-js"
-s::repo.url: https://gitlab.com/fnetai/lib-parse-import-js.git
+ai::name: "@fnet/parse-imports-js"
+s::repo.url: https://github.com/fnetai/lib-parse-imports-js.git
 
 input: g::file://./fnet/input.yaml
+
+# Babel 8 has no default export and gives dynamic import() its own node type, which
+# src/index.js does not read yet. The published 0.4.x line was built on Babel 7.
+dependencies:
+  - package: "@babel/parser"
+    version: ^7.28
+  - package: "@babel/traverse"
+    version: ^7.28
 
 features:
   json: true
