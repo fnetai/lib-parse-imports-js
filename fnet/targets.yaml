@@ -4,4 +4,4 @@ npm-publish:
   version: 0.4.7
   params:
     bin: fnet-parse-imports-js
-    name: "@flownet/lib-parse-imports-js"
+    name: "@fnet/parse-imports-js"

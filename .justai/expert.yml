@@ -1,0 +1,16 @@
+# What this repo tells the Flownet expert about itself.
+#
+# Everything under .justai/ is synced by fnetai/expert-sync into the `flownet` dataset (the
+# action's default, so no `dataset:` line). .justai/expert/reference/parse-imports-js.md is the
+# reference: what the parser reads, its input and output, where the Flownet CLI uses it, how to
+# build and test it, its limits, and the move of its npm name from @flownet to @fnet.
+#
+# Sources synced with it:
+#
+#   src/     the parser (index.js) and its renderers (render.js)
+#   fnet/    its input and output schemas and how-to
+sources:
+  - dir: src
+    patterns: ["*"]
+  - dir: fnet
+    patterns: ["input.yaml", "output.yaml", "how-to.md"]
