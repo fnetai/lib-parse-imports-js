@@ -127,9 +127,9 @@ The deploy target (`fnet/targets.yaml`, `npm-publish`) carries the version on: t
 ## Build, test and run
 
 ```sh
-fnode build                 # runtime bun: .workspace/dist/default/esm and dist/cli/esm
+fnode build                 # runtime bun: .workspace/bun/dist/default/esm and dist/cli/esm
 bun test test               # test/parse-imports.test.js
-bun .workspace/dist/cli/esm/index.js --file src/index.js --recursive --format tree
+bun .workspace/bun/dist/cli/esm/index.js --file src/index.js --recursive --format tree
 ```
 
 The test writes a small project in a temporary folder and checks the types, `package` and
