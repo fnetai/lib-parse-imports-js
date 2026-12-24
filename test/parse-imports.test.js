@@ -2,7 +2,7 @@ import { test, expect, beforeAll, afterAll } from 'bun:test';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import parseImports from '../.workspace/dist/default/esm/index.js';
+import parseImports from '../.workspace/bun/dist/default/esm/index.js';
 
 // A small project in a folder of its own: an entry that imports in every way the parser reads.
 let dir;
